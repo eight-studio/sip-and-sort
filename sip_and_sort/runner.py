@@ -140,15 +140,15 @@ def _is_noreply(address: str) -> bool:
     return bool(local) and bool(BULK_SENDER_LOCALPART.match(local))
 
 
-def _ask_ai(ai, mail: Email, report: RunReport, bulk_reason: str | None = None):
-    """AI 판단 1회. 실패하면 None (규칙 결과를 그대로 쓴다)."""
+def _ask_ai(ai, mail: Email, report: RunReport, bulk_reason: str | None = None, on_fail: str = "규칙 결과로 처리"):
+    """AI 판단 1회. 실패하면 None 을 돌려주고, 실패 사실과 그 뒤 처리(on_fail)를 결과에 남긴다."""
     from .llm import LLMError
 
     report.ai_calls += 1
     try:
         return ai.classify(mail, bulk_reason=bulk_reason) if bulk_reason else ai.classify(mail)
     except LLMError as exc:
-        report.ai_errors.append(f"{mail.subject}: {exc}")
+        report.ai_errors.append(f"{mail.subject}: {exc} → {on_fail}")
         log.debug("AI 판단 실패", exc_info=True)
         return None
 
@@ -218,7 +218,7 @@ def run(
                     if candidate.matched_keywords:
                         report.excluded_bulk.append((mail.sender, mail.subject, bulk_reason))
                     continue
-                verdict = _ask_ai(ai, mail, report, bulk_reason=bulk_reason)
+                verdict = _ask_ai(ai, mail, report, bulk_reason=bulk_reason, on_fail="대량발송으로 제외")
                 if not (verdict and verdict.is_collab and verdict.confidence >= ai.min_confidence):
                     why = f"AI: 협업 아님 ({verdict.reason})" if verdict else "AI 판단 실패"
                     report.excluded_bulk.append((mail.sender, mail.subject, f"{bulk_reason} · {why}"))
@@ -283,7 +283,8 @@ def run(
                     # 4) 그 밖에 협업일 수 있는 신호가 있는 메일만 AI 에게 묻는다
                     if ai is None or not hints:
                         continue
-                    verdict = _ask_ai(ai, mail, report)
+                    # 실패하면 라벨을 붙이지 않아, 검사 기간 안의 다음 정리 때 다시 묻는다
+                    verdict = _ask_ai(ai, mail, report, on_fail="협업 키워드가 없어 건너뜀, 다음 정리 때 다시 확인")
                     if not (verdict and verdict.is_collab and verdict.confidence >= ai.min_confidence):
                         continue
                     result = MailResult(
@@ -391,7 +392,7 @@ def format_report(report: RunReport, *, show_drafts: bool = False, summary_only:
         for thread_id, message in report.errors:
             lines.append(f"  - thread {thread_id}: {message}")
     if report.ai_errors:
-        lines += ["", f"[AI 판단 실패 → 규칙 결과로 처리] {len(report.ai_errors)}건"]
+        lines += ["", f"[AI 판단 실패] {len(report.ai_errors)}건"]
         lines += [f"  - {message}" for message in report.ai_errors]
 
     lines += ["", "※ 메일은 발송되지 않았습니다. Gmail 임시보관함에서 초안을 확인 후 직접 보내세요.", bar]

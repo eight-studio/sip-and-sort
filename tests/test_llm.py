@@ -309,3 +309,20 @@ def test_prompt_defines_paid_offer_and_no_mention_cases():
 
     assert "제작비" in SYSTEM_PROMPT and "제품 제공이 명시된" in SYSTEM_PROMPT
     assert "금전 지급도 제품 제공도 언급되지 않은" in SYSTEM_PROMPT
+
+
+def test_ai_failure_on_mail_without_keyword_is_reported_and_retried_later(config):
+    """키워드 없는 메일은 AI 가 실패하면 라벨 없이 넘어가므로, 다음 정리 때 다시 묻는다는 사실을 남긴다."""
+    ai = FakeAI(error=LLMError("AI 응답에서 JSON 을 찾지 못했습니다."))
+    client = make_client({"thread-unpaid_implicit": [gmail_message("unpaid_implicit")]})
+    report = run(client, config, dry_run=False, now=1_800_000_000, ai=ai)
+    assert report.results == []
+    client.get_or_create_label.assert_not_called()  # 라벨이 없어야 다음 정리 때 다시 확인한다
+    assert "다음 정리 때 다시 확인" in report.ai_errors[0]
+    assert "[AI 판단 실패] 1건" in format_report(report)
+
+
+def test_toast_count_includes_ai_errors(tmp_path):
+    state = SetupState(tmp_path)
+    state._record_run(auto=True, ok=True, output="", drafted=0, review=0, total=0, errors=0, ai_errors=1)
+    assert state.last_run["ai_errors"] == 1

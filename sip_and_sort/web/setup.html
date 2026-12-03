@@ -419,8 +419,9 @@
   function runToastText(r) {
     const prefix = r.auto ? "자동 정리" : "정리";
     if (!r.ok) return `${prefix} 실패: ${r.error}`;
-    if (!r.total) return `🍓 ${prefix} 완료! 새 협업 메일이 없어요`;
-    return `🍓 ${prefix} 완료! 답장 초안 ${r.drafted}건 · 직접 검토 ${r.review}건`;
+    const aiNote = r.ai_errors ? ` · AI 오류 ${r.ai_errors}건 (결과 화면 확인)` : "";
+    if (!r.total) return `🍓 ${prefix} 완료! 새 협업 메일이 없어요${aiNote}`;
+    return `🍓 ${prefix} 완료! 답장 초안 ${r.drafted}건 · 직접 검토 ${r.review}건${aiNote}`;
   }
   // ---- 새 버전 안내 팝업: 안내 → (기존 exe 삭제 안내) → 다운로드·실행
   let updDismissed = false, updStep = null, updFastPoll = null;

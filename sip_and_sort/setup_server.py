@@ -317,6 +317,7 @@ class SetupState:
                 review=len(report.review_needed),
                 total=len(report.results),
                 errors=len(report.errors),
+                ai_errors=len(report.ai_errors),
             )
         return output
 
@@ -424,7 +425,7 @@ class SetupState:
             self.run_once(dry_run=False, auto=True)
             last = self.last_run or {}
             print(f"[{stamp}] 자동 정리 완료: 초안 {last.get('drafted', 0)}건, "
-                  f"직접 검토 {last.get('review', 0)}건", flush=True)
+                  f"직접 검토 {last.get('review', 0)}건, AI 오류 {last.get('ai_errors', 0)}건", flush=True)
         except Exception as exc:  # 다음 주기에 다시 시도
             log.debug("자동 정리 실패", exc_info=True)
             self._record_run(auto=True, ok=False, error=str(exc))
