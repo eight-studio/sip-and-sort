@@ -231,7 +231,8 @@ def obligation_outside_negation(text: str, rules: dict[str, list[str]]) -> list[
 
 
 def detect_scenario(email: Email, rules: dict[str, list[str]] | None = None) -> ScenarioResult:
-    """공동구매 제안이면 D. 그 외에는 A/B/C 중 '정확히 하나'에만 해당할 때만 반환, 모호하면 None(직접 검토)."""
+    """공동구매 제안이면 D. 그 외에는 A/B/C 중 '정확히 하나'에만 해당할 때만 반환, 모호하면 None(직접 검토).
+    선물(C)은 가장 낮은 우선순위라, A/B 신호와 함께 있으면 C 는 후보에서 뺀다."""
     rules = rules or get_rules()
     text = analysis_text(email)
     group_buy = find_keywords(text, rules["group_buy"])
@@ -258,6 +259,11 @@ def detect_scenario(email: Email, rules: dict[str, list[str]] | None = None) -> 
             f"선물/제품 제공: {', '.join(gift)}",
             f"의무 없음: {', '.join(no_obligation)}",
         ]
+
+    # 선물(C)은 가장 낮은 우선순위: 다른 상황 신호가 함께 있으면 C 는 빼고 판단한다.
+    # (무가 협업 메일도 "추가 선물", "노출 의무 없이" 같은 표현을 자주 쓰기 때문)
+    if Scenario.GIFT_ACCEPT in hits and len(hits) > 1:
+        del hits[Scenario.GIFT_ACCEPT]
 
     if len(hits) == 1:
         scenario, reasons = next(iter(hits.items()))
