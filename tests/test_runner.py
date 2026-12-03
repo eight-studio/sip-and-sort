@@ -167,3 +167,22 @@ def test_known_contact_check_failure_keeps_old_behavior():
     client = MagicMock()
     client.has_sent_to.side_effect = RuntimeError("api down")
     assert _is_known_contact(client, "pr@brand.co.kr", {}) is False
+
+
+# ---------------------------------------------------------------- 협업 키워드 없는 메일
+
+
+def test_gift_without_collab_keyword_gets_gift_draft_by_rules(config):
+    """'협업·협찬' 같은 단어 없이 '선물 + 노출 의무 없음'만 있는 메일도 C 초안을 만든다 (AI 없이)."""
+    client = make_client({"thread-gift_no_keyword": [gmail_message("gift_no_keyword")]})
+    report = run(client, config, dry_run=True, now=1_800_000_000)
+    [result] = report.results
+    assert result.scenario is Scenario.GIFT_ACCEPT and result.decided_by == "rule"
+    assert "협업 키워드는 없지만" in result.reasons[0]
+    assert result.draft_body
+
+
+def test_gift_word_alone_is_not_a_collab_mail(config):
+    client = make_client({"thread-shop_gift_ad": [gmail_message("shop_gift_ad")]})
+    report = run(client, config, dry_run=True, now=1_800_000_000)
+    assert report.results == []

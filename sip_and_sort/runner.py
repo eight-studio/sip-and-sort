@@ -101,6 +101,10 @@ def _collab_hints(mail: Email, rules: dict[str, list[str]]) -> list[str]:
     return find_keywords(analysis_text(mail), [kw for key in keys for kw in rules[key]])
 
 
+# 협업 키워드가 없어도 규칙만으로 협업 메일로 보는 상황.
+# 두 신호가 함께 있어야 하는 조합이라 쇼핑몰 광고의 "선물" 한 단어만으로는 걸리지 않는다.
+RULE_ONLY_SCENARIOS = {Scenario.DECLINE_UNPAID, Scenario.GIFT_ACCEPT}
+
 # 개인 메일 서비스는 같은 도메인이라도 다른 사람이므로 주소로만 판단한다
 PERSONAL_MAIL_DOMAINS = {
     "gmail.com", "googlemail.com", "naver.com", "daum.net", "hanmail.net", "kakao.com", "nate.com",
@@ -259,25 +263,39 @@ def run(
                     elif verdict:
                         result.reasons.append(f"AI도 확신하지 못함 (확신도 {verdict.confidence:.2f}): {verdict.reason}")
             else:
-                # 3) 협업 키워드는 없지만 협업일 수 있는 신호가 있는 메일만 AI 에게 묻는다
-                if ai is None:
-                    continue
                 hints = _collab_hints(mail, rules)
-                if not hints:
-                    continue
-                verdict = _ask_ai(ai, mail, report)
-                if not (verdict and verdict.is_collab and verdict.confidence >= ai.min_confidence):
-                    continue
-                result = MailResult(
-                    thread_id=thread_id,
-                    sender=mail.sender,
-                    subject=mail.subject,
-                    category=verdict.category,
-                    scenario=verdict.scenario,
-                    matched_keywords=hints,
-                    reasons=[_ai_reason(verdict)],
-                    decided_by="ai",
-                )
+                scenario_result = detect_scenario(mail, rules) if hints else None
+                if scenario_result and scenario_result.scenario in RULE_ONLY_SCENARIOS:
+                    # 3) 협업 키워드는 없어도 규칙만으로 상황이 분명한 메일 (무가 표현+콘텐츠 의무, 선물+의무 없음)
+                    result = MailResult(
+                        thread_id=thread_id,
+                        sender=mail.sender,
+                        subject=mail.subject,
+                        category=categorize(mail, rules),
+                        scenario=scenario_result.scenario,
+                        matched_keywords=hints,
+                        reasons=["협업 키워드는 없지만 규칙으로 상황이 분명함", *scenario_result.reasons],
+                    )
+                    if _is_noreply(mail.reply_to_address):
+                        result.reasons.append(f"{result.scenario.display}에 해당하지만 답장할 수 없는 주소라 초안 생략")
+                        result.scenario = None
+                else:
+                    # 4) 그 밖에 협업일 수 있는 신호가 있는 메일만 AI 에게 묻는다
+                    if ai is None or not hints:
+                        continue
+                    verdict = _ask_ai(ai, mail, report)
+                    if not (verdict and verdict.is_collab and verdict.confidence >= ai.min_confidence):
+                        continue
+                    result = MailResult(
+                        thread_id=thread_id,
+                        sender=mail.sender,
+                        subject=mail.subject,
+                        category=verdict.category,
+                        scenario=verdict.scenario,
+                        matched_keywords=hints,
+                        reasons=[_ai_reason(verdict)],
+                        decided_by="ai",
+                    )
 
             category = result.category
             if result.scenario is not None:
