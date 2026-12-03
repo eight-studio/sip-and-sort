@@ -148,6 +148,41 @@ def test_no_obligation_cancels_unpaid_decline():
     assert detect_scenario(email).scenario is Scenario.GIFT_ACCEPT
 
 
+def test_partial_no_obligation_does_not_cancel_unpaid_decline():
+    # 본 제품은 릴스 · 업로드를 요구하고, '추가 선물'만 노출 의무가 없는 무가 협업 메일
+    email = load_email("unpaid_collab")
+    email.body = (
+        "립 세럼 2종과 함께 톤온 5종을 추가 선물로 제공해 드립니다!\n"
+        "콘텐츠는 메인 제품인 립 세럼을 중심으로 제작해 주시면 되며,\n"
+        "추가로 제공되는 톤온 5종은 콘텐츠 내 노출 의무 없이 자유롭게 사용해 주시면 됩니다.\n"
+        "조건: 제품 제공형 무가 협업\n"
+        "콘텐츠: 인스타그램 릴스 1회 제작\n"
+        "업로드: 수령 후 7일 이내"
+    )
+    result = detect_scenario(email)
+    assert result.scenario is Scenario.DECLINE_UNPAID, result.reasons
+
+
+def test_gift_is_lowest_priority_against_unpaid_decline():
+    # 선물(C) 신호와 무가 협업(B) 신호가 함께 있으면 B 로 판단 (선물은 가장 낮은 우선순위)
+    email = load_email("unpaid_collab")
+    email.body = (
+        "신제품을 선물로 보내드리고 싶어요. 다른 제품은 리뷰 의무 없이 써 보셔도 됩니다.\n"
+        "무가 협업으로 인스타그램 피드 업로드 1회 부탁드립니다."
+    )
+    assert detect_scenario(email).scenario is Scenario.DECLINE_UNPAID
+
+
+def test_obligation_words_inside_no_obligation_sentence_are_ignored():
+    from sip_and_sort.classifier import get_rules, obligation_outside_negation
+
+    rules = get_rules()
+    assert obligation_outside_negation("업로드나 리뷰 의무는 전혀 없으니 편하게 써 주세요.", rules) == []
+    assert obligation_outside_negation("노출 의무 없이 쓰셔도 됩니다.\n릴스 1회 업로드 부탁드려요.", rules) == [
+        "업로드", "릴스",
+    ]
+
+
 def test_rules_can_be_overridden(config):
     from sip_and_sort.classifier import get_rules
 
