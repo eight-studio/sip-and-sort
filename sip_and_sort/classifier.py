@@ -220,6 +220,16 @@ class ScenarioResult:
     reasons: list[str] = field(default_factory=list)
 
 
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?。])\s+|\n+")
+
+
+def obligation_outside_negation(text: str, rules: dict[str, list[str]]) -> list[str]:
+    """'의무 없음' 표현이 들어 있는 문장을 뺀 나머지에서 찾은 콘텐츠 의무 키워드."""
+    sentences = [s for s in _SENTENCE_SPLIT.split(text) if s.strip()]
+    kept = [s for s in sentences if not find_keywords(s, rules["no_obligation"])]
+    return find_keywords("\n".join(kept), rules["content_obligation"])
+
+
 def detect_scenario(email: Email, rules: dict[str, list[str]] | None = None) -> ScenarioResult:
     """공동구매 제안이면 D. 그 외에는 A/B/C 중 '정확히 하나'에만 해당할 때만 반환, 모호하면 None(직접 검토)."""
     rules = rules or get_rules()
@@ -229,14 +239,16 @@ def detect_scenario(email: Email, rules: dict[str, list[str]] | None = None) -> 
         return ScenarioResult(Scenario.DECLINE_GROUP_BUY, [f"공동구매 제안: {', '.join(group_buy)}"])
     price = find_keywords(text, rules["price_inquiry"])
     unpaid = find_keywords(text, rules["unpaid"])
-    obligation = find_keywords(text, rules["content_obligation"])
+    # "업로드 의무 없습니다"처럼 '의무 없음' 문장 안의 업로드 · 리뷰는 요구가 아니므로 빼고 센다.
+    # → "추가 제품은 노출 의무 없이 사용하세요" 한 줄 때문에 본 제품의 릴스 · 업로드 요구가 무시되지 않음
+    obligation = obligation_outside_negation(text, rules)
     no_obligation = find_keywords(text, rules["no_obligation"])
     gift = find_keywords(text, rules["gift"])
 
     hits: dict[Scenario, list[str]] = {}
     if price:
         hits[Scenario.PRICE_QUOTE] = [f"단가/비용 문의: {', '.join(price)}"]
-    if unpaid and obligation and not no_obligation:
+    if unpaid and obligation:
         hits[Scenario.DECLINE_UNPAID] = [
             f"무가 표현: {', '.join(unpaid)}",
             f"콘텐츠 의무: {', '.join(obligation)}",
