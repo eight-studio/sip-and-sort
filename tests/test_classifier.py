@@ -221,3 +221,16 @@ def test_group_buy_counts_as_candidate_without_collab_keywords():
 
     result = check_candidate(_mail("공동구매 제안", "저희 제품 공동구매를 함께하고 싶습니다."), DEFAULT_CONFIG)
     assert result.is_candidate and "공동 구매" in result.matched_keywords
+
+
+def test_unpaid_keyword_does_not_match_inside_obligation_word():
+    """'노출 의무가 없는' 의 '무가' 를 무가 협업 표현으로 잘못 보지 않는다."""
+    assert find_keywords("노출 의무가 없는 선물입니다", ["무가", "무상"]) == []
+    assert find_keywords("무가 협업 제안드립니다", ["무가"]) == ["무가"]
+    assert find_keywords("제품을 무상으로 제공", ["무상"]) == ["무상"]
+
+
+def test_gift_with_obligation_word_and_review_mention_stays_gift():
+    """선물 + '의무가 없' + 다른 문장의 '리뷰' 언급이 '의무가' 때문에 B 무가 거절로 바뀌지 않는다."""
+    email = _mail("선물 보내드려요", "작은 선물을 보내드리고 싶어요. 노출 의무가 없습니다.\n다른 분들 리뷰가 좋았던 제품이에요.")
+    assert detect_scenario(email).scenario is Scenario.GIFT_ACCEPT

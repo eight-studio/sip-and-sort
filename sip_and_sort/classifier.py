@@ -104,6 +104,11 @@ QUOTE_SEPARATORS = re.compile(
 )
 
 
+# 다른 단어 안에 들어 있어 잘못 걸리는 한국어 키워드: 키워드 바로 앞에 이 글자가 오면 매칭하지 않는다.
+# 예: "노출 의무가 없는" 의 "무가", "계약 의무상" 의 "무상"
+KOREAN_NOT_AFTER = {"무가": "의", "무상": "의"}
+
+
 @lru_cache(maxsize=2048)
 def _compile(keyword: str) -> re.Pattern[str]:
     words = keyword.strip().split()
@@ -112,7 +117,11 @@ def _compile(keyword: str) -> re.Pattern[str]:
         flags = 0 if (keyword.strip().isupper() and len(keyword.strip()) <= 4) else re.IGNORECASE
         body = r"\s+".join(map(re.escape, words))
         return re.compile(rf"(?<![A-Za-z0-9]){body}(?![A-Za-z0-9])", flags)
-    return re.compile(r"\s*".join(map(re.escape, words)), re.IGNORECASE)
+    body = r"\s*".join(map(re.escape, words))
+    blocked = KOREAN_NOT_AFTER.get(keyword.strip())
+    if blocked:
+        body = f"(?<!{re.escape(blocked)}){body}"
+    return re.compile(body, re.IGNORECASE)
 
 
 def find_keywords(text: str, keywords: Iterable[str]) -> list[str]:
