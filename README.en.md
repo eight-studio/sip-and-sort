@@ -83,7 +83,7 @@ Missing labels are created automatically.
 |---|---|---|
 | **A** Rate inquiry | "rate", "quote", "rate card" | Rate information |
 | **B** Unpaid collab | "product only" + "upload / review required" | Polite decline |
-| **C** Pure gift | "we'd like to send you a gift" + "no obligation to post" | Thankful acceptance |
+| **C** Pure gift | "we'd like to send you a gift" + "no obligation to post" (only when no content is requested at all; lowest priority) | Thankful acceptance |
 | **D** Group buy | "공동구매" (group buy), with or without a space — takes priority over other cases | Polite decline |
 | Anything else · several cases at once | — | No draft, **needs manual review** |
 
