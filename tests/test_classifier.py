@@ -234,3 +234,24 @@ def test_gift_with_obligation_word_and_review_mention_stays_gift():
     """선물 + '의무가 없' + 다른 문장의 '리뷰' 언급이 '의무가' 때문에 B 무가 거절로 바뀌지 않는다."""
     email = _mail("선물 보내드려요", "작은 선물을 보내드리고 싶어요. 노출 의무가 없습니다.\n다른 분들 리뷰가 좋았던 제품이에요.")
     assert detect_scenario(email).scenario is Scenario.GIFT_ACCEPT
+
+
+def test_collab_asking_fee_with_bonus_gift_is_price_quote():
+    """릴스 협업 + '진행 비용' 문의 + [단순 선물] 추가 제품 메일은 C 가 아니라 A 단가 안내."""
+    result = detect_scenario(load_email("collab_with_bonus_gift"))
+    assert result.scenario is Scenario.PRICE_QUOTE, result.reasons
+
+
+def test_bonus_gift_with_content_request_is_not_gift_accept():
+    """비용 문의가 없어도, '의무 없음' 문장 밖에 릴스 · 업로드 요구가 있으면 순수 선물(C)로 보지 않는다."""
+    email = load_email("collab_with_bonus_gift")
+    email.body = email.body.replace("협업 가능여부와 진행 비용(2차 활용(6개월) 포함 조건)을 안내해주시면 감사하겠습니다.", "")
+    assert detect_scenario(email).scenario is not Scenario.GIFT_ACCEPT
+
+
+@pytest.mark.parametrize("text", [
+    "진행 비용을 안내해 주세요", "진행비용 알려주시면 감사하겠습니다", "협업 비용이 궁금합니다",
+    "비용을 알려주시면 내부 검토하겠습니다", "희망 금액을 회신 부탁드립니다",
+])
+def test_fee_request_phrases_are_price_inquiry(text):
+    assert detect_scenario(_mail("협업 문의", text)).scenario is Scenario.PRICE_QUOTE

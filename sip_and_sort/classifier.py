@@ -86,7 +86,8 @@ DEFAULT_RULES: dict[str, list[str]] = {
     # 상황 A: 단가/비용 문의
     "price_inquiry": [
         "단가", "견적", "광고비", "광고 비용", "비용 문의", "비용이 어떻게", "금액 문의",
-        "제안 금액", "rate card", "your rate", "your rates", "pricing", "price", "how much",
+        "제안 금액", "진행 비용", "협업 비용", "비용 안내", "비용을 안내", "비용 알려", "비용을 알려",
+        "희망 비용", "희망 금액", "rate card", "your rate", "your rates", "pricing", "price", "how much",
     ],
 }
 
@@ -263,7 +264,9 @@ def detect_scenario(email: Email, rules: dict[str, list[str]] | None = None) -> 
             f"무가 표현: {', '.join(unpaid)}",
             f"콘텐츠 의무: {', '.join(obligation)}",
         ]
-    if gift and no_obligation and not price:
+    # '의무 없음' 문장 밖에 업로드 · 릴스 같은 콘텐츠 요구가 있으면 순수 선물이 아니다.
+    # → "릴스 1건 업로드 부탁 + [단순 선물] 바디워시는 노출 의무 없이" 같은 협업 메일이 C 로 가지 않음
+    if gift and no_obligation and not price and not obligation:
         hits[Scenario.GIFT_ACCEPT] = [
             f"선물/제품 제공: {', '.join(gift)}",
             f"의무 없음: {', '.join(no_obligation)}",
