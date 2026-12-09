@@ -211,8 +211,14 @@ def check_candidate(
 def categorize(email: Email, rules: dict[str, list[str]] | None = None) -> Category:
     rules = rules or get_rules()
     text = analysis_text(email)
-    # "원고료 없이" 같은 무가 표현에도 유료 키워드가 섞이므로 무가/선물 신호를 먼저 본다.
-    if find_keywords(text, rules["unpaid"]) or find_keywords(text, rules["gift"]):
+    # "원고료 없이" 같은 무가 표현에도 유료 키워드가 섞이므로 무가 신호를 먼저 본다.
+    if find_keywords(text, rules["unpaid"]):
+        return Category.BRAND_SPONSORSHIP
+    # 진행 비용 · 단가를 묻는 메일은 돈이 오가는 협업이다.
+    # → "[단순 선물] 추가 제품"이 함께 있어도 '선물' 때문에 브랜드협찬으로 가지 않음
+    if find_keywords(text, rules["price_inquiry"]):
+        return Category.PAID_AD
+    if find_keywords(text, rules["gift"]):
         return Category.BRAND_SPONSORSHIP
     if find_keywords(text, rules["paid_ad"]):
         return Category.PAID_AD

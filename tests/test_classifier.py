@@ -255,3 +255,12 @@ def test_bonus_gift_with_content_request_is_not_gift_accept():
 ])
 def test_fee_request_phrases_are_price_inquiry(text):
     assert detect_scenario(_mail("협업 문의", text)).scenario is Scenario.PRICE_QUOTE
+
+
+def test_fee_inquiry_with_bonus_gift_is_paid_ad():
+    """진행 비용을 묻는 협업 메일은 '[단순 선물]' 추가 제품이 있어도 유료광고 라벨."""
+    assert categorize(load_email("collab_with_bonus_gift")) is Category.PAID_AD
+
+
+def test_unpaid_mail_with_price_word_stays_brand_sponsorship():
+    assert categorize(_mail("협업", "무가 협업으로 진행하며 별도 단가는 없습니다. 릴스 업로드 부탁드립니다.")) is Category.BRAND_SPONSORSHIP
